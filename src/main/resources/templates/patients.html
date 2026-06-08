@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${appName} + ' — Patients'">Caelis Health · Patients</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div th:replace="~{fragments/layout :: bg}"></div>
+    <aside th:replace="~{fragments/layout :: sidebar(active='patients')}"></aside>
+
+    <main class="main">
+        <header class="topbar">
+            <div>
+                <h1>Patients</h1>
+                <p class="subtitle">All patients in the system — filter, search, and explore demographics.</p>
+            </div>
+            <div class="topbar-actions">
+                <div class="pulse-badge">
+                    <span class="pulse-dot"></span>
+                    <span th:text="${totalElements} + ' patients'">0 patients</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Filters -->
+        <form class="filter-bar" method="get" action="/patients">
+            <div class="filter-group">
+                <label>Search</label>
+                <input type="text" name="q" th:value="${q}" placeholder="Last or first name…" />
+            </div>
+            <div class="filter-group">
+                <label>Gender</label>
+                <select name="gender">
+                    <option value="">All</option>
+                    <option value="Female" th:selected="${gender}=='Female'">Female</option>
+                    <option value="Male" th:selected="${gender}=='Male'">Male</option>
+                    <option value="Other" th:selected="${gender}=='Other'">Other</option>
+                </select>
+            </div>
+            <button class="btn-filter" type="submit">Apply</button>
+            <a class="btn-clear" href="/patients">Reset</a>
+        </form>
+
+        <!-- Table -->
+        <section class="data-card">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Patient</th>
+                        <th>Age</th>
+                        <th>Gender</th>
+                        <th>City</th>
+                        <th>State</th>
+                        <th>DOB</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="p : ${patients}">
+                        <td>
+                            <div class="patient-cell">
+                                <div class="avatar" th:text="${#strings.substring(p.firstName,0,1) + #strings.substring(p.lastName,0,1)}">EK</div>
+                                <div>
+                                    <div class="primary" th:text="${p.lastName + ', ' + p.firstName}"></div>
+                                    <div class="meta">ID #<span th:text="${p.id}"></span></div>
+                                </div>
+                            </div>
+                        </td>
+                        <td th:text="${p.age}">0</td>
+                        <td>
+                            <span class="pill" th:classappend="'pill-' + ${#strings.toLowerCase(p.gender)}" th:text="${p.gender}">—</span>
+                        </td>
+                        <td th:text="${p.city}">—</td>
+                        <td th:text="${p.state}">—</td>
+                        <td class="mono" th:text="${p.dateOfBirth}">—</td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(patients)}">
+                        <td colspan="6" class="empty">No patients match your filters.</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- Pagination -->
+            <div class="pager" th:if="${totalPages > 1}">
+                <a th:if="${currentPage > 0}"
+                   th:href="@{/patients(page=${currentPage - 1}, gender=${gender}, q=${q})}"
+                   class="page-link">← Prev</a>
+                <span class="page-info">
+                    Page <strong th:text="${currentPage + 1}"></strong> of <span th:text="${totalPages}"></span>
+                </span>
+                <a th:if="${currentPage + 1 < totalPages}"
+                   th:href="@{/patients(page=${currentPage + 1}, gender=${gender}, q=${q})}"
+                   class="page-link">Next →</a>
+            </div>
+        </section>
+
+        <footer class="dashboard-footer">
+            <p>Caelis Health · Patients · Built by Enoch Kumanyenu · Synthetic data</p>
+        </footer>
+    </main>
+</body>
+</html>

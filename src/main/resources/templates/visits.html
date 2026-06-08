@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${appName} + ' — Visits'">Caelis Health · Visits</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <div th:replace="~{fragments/layout :: bg}"></div>
+    <aside th:replace="~{fragments/layout :: sidebar(active='visits')}"></aside>
+
+    <main class="main">
+        <header class="topbar">
+            <div>
+                <h1>Visits</h1>
+                <p class="subtitle">Visit log with operational metrics: wait times, no-show rates, and status breakdown.</p>
+            </div>
+            <div class="topbar-actions">
+                <div class="pulse-badge">
+                    <span class="pulse-dot"></span>
+                    <span th:text="${totalElements} + ' visits'">0 visits</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Operational charts -->
+        <section class="chart-grid">
+            <div class="chart-card">
+                <div class="chart-header">
+                    <div>
+                        <h3>Average Wait Time</h3>
+                        <p>Arrival → Seen, by department (minutes)</p>
+                    </div>
+                </div>
+                <div class="chart-canvas-wrap"><canvas id="avgWaitChart"></canvas></div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-header">
+                    <div>
+                        <h3>No-Show Rate</h3>
+                        <p>% of visits marked no-show, by department</p>
+                    </div>
+                </div>
+                <div class="chart-canvas-wrap"><canvas id="noShowChart"></canvas></div>
+            </div>
+        </section>
+
+        <!-- Filters -->
+        <form class="filter-bar" method="get" action="/visits">
+            <div class="filter-group">
+                <label>Status</label>
+                <select name="status">
+                    <option value="">All statuses</option>
+                    <option value="Completed" th:selected="${status}=='Completed'">Completed</option>
+                    <option value="No-Show" th:selected="${status}=='No-Show'">No-Show</option>
+                    <option value="Cancelled" th:selected="${status}=='Cancelled'">Cancelled</option>
+                </select>
+            </div>
+            <button class="btn-filter" type="submit">Apply</button>
+            <a class="btn-clear" href="/visits">Reset</a>
+        </form>
+
+        <!-- Visits table -->
+        <section class="data-card">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Scheduled</th>
+                        <th>Patient</th>
+                        <th>Provider</th>
+                        <th>Department</th>
+                        <th>Type</th>
+                        <th>Diagnosis</th>
+                        <th>Wait (min)</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="v : ${visits}">
+                        <td class="mono" th:text="${#temporals.format(v.scheduledAt, 'MMM d, h:mm a')}">—</td>
+                        <td th:text="${v.patient != null ? v.patient.lastName + ', ' + v.patient.firstName : '—'}">—</td>
+                        <td th:text="${v.provider != null ? v.provider.name : '—'}">—</td>
+                        <td th:text="${v.provider != null ? v.provider.department : '—'}">—</td>
+                        <td th:text="${v.visitType}">—</td>
+                        <td th:text="${v.diagnosis}">—</td>
+                        <td class="mono" th:text="${v.waitMinutes != null ? v.waitMinutes : '—'}">—</td>
+                        <td>
+                            <span class="pill" th:classappend="'pill-status-' + ${#strings.toLowerCase(#strings.replace(v.status,'-',''))}" th:text="${v.status}">—</span>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(visits)}">
+                        <td colspan="8" class="empty">No visits match your filters.</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="pager" th:if="${totalPages > 1}">
+                <a th:if="${currentPage > 0}"
+                   th:href="@{/visits(page=${currentPage - 1}, status=${status})}"
+                   class="page-link">← Prev</a>
+                <span class="page-info">
+                    Page <strong th:text="${currentPage + 1}"></strong> of <span th:text="${totalPages}"></span>
+                </span>
+                <a th:if="${currentPage + 1 < totalPages}"
+                   th:href="@{/visits(page=${currentPage + 1}, status=${status})}"
+                   class="page-link">Next →</a>
+            </div>
+        </section>
+
+        <footer class="dashboard-footer">
+            <p>Caelis Health · Visits · Built by Enoch Kumanyenu · Synthetic data</p>
+        </footer>
+    </main>
+
+    <script>
+    Chart.defaults.color = '#9aa5b8';
+    Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
+    Chart.defaults.font.family = "'Inter', sans-serif";
+
+    async function fetchJson(url) { return (await fetch(url)).json(); }
+
+    (async () => {
+        const data = await fetchJson('/api/analytics/avg-wait-by-department');
+        new Chart(document.getElementById('avgWaitChart'), {
+            type: 'bar',
+            data: {
+                labels: data.map(d => d.label),
+                datasets: [{ data: data.map(d => d.value), backgroundColor: '#06b6d4', borderRadius: 6, maxBarThickness: 30 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { x: { grid: { display: false } }, y: { grid: { color: 'rgba(255,255,255,0.04)' } } } }
+        });
+    })();
+
+    (async () => {
+        const data = await fetchJson('/api/analytics/noshow-rate-by-department');
+        new Chart(document.getElementById('noShowChart'), {
+            type: 'bar',
+            data: {
+                labels: data.map(d => d.label),
+                datasets: [{ data: data.map(d => d.value), backgroundColor: '#f59e0b', borderRadius: 6, maxBarThickness: 30 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { x: { grid: { display: false } }, y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { callback: v => v + '%' } } } }
+        });
+    })();
+    </script>
+</body>
+</html>

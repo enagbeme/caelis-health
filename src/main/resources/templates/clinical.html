@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${appName} + ' — Clinical'">Caelis Health · Clinical</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <div th:replace="~{fragments/layout :: bg}"></div>
+    <aside th:replace="~{fragments/layout :: sidebar(active='clinical')}"></aside>
+
+    <main class="main">
+        <header class="topbar">
+            <div>
+                <h1>Clinical Insights</h1>
+                <p class="subtitle">Diagnosis and medication patterns across all visits.</p>
+            </div>
+            <div class="topbar-actions">
+                <div class="pulse-badge">
+                    <span class="pulse-dot"></span>
+                    Drill-down view
+                </div>
+            </div>
+        </header>
+
+        <section class="chart-grid">
+            <div class="chart-card span-2">
+                <div class="chart-header">
+                    <div>
+                        <h3>Top 15 Diagnoses</h3>
+                        <p>Most frequent across the visit log</p>
+                    </div>
+                </div>
+                <div class="chart-canvas-wrap tall"><canvas id="diagBig"></canvas></div>
+            </div>
+        </section>
+
+        <section class="chart-grid">
+            <div class="chart-card">
+                <div class="chart-header">
+                    <div>
+                        <h3>Top 15 Medications</h3>
+                        <p>Most prescribed</p>
+                    </div>
+                </div>
+                <div class="chart-canvas-wrap tall"><canvas id="medsBig"></canvas></div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-header">
+                    <div>
+                        <h3>Visits by Department</h3>
+                        <p>Volume distribution</p>
+                    </div>
+                </div>
+                <div class="chart-canvas-wrap tall"><canvas id="deptBig"></canvas></div>
+            </div>
+        </section>
+
+        <!-- Diagnoses table -->
+        <section class="data-card">
+            <h3 style="padding: 22px 22px 0; font-size:16px; font-weight:700;">Diagnosis Detail</h3>
+            <table class="data-table">
+                <thead>
+                    <tr><th>Diagnosis</th><th style="text-align:right;">Visit Count</th></tr>
+                </thead>
+                <tbody>
+                    <tr th:each="d : ${diagnoses}">
+                        <td th:text="${d.label}">—</td>
+                        <td style="text-align:right;" class="mono" th:text="${d.value}">0</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <footer class="dashboard-footer">
+            <p>Caelis Health · Clinical · Built by Enoch Kumanyenu · Synthetic data</p>
+        </footer>
+    </main>
+
+    <script>
+    Chart.defaults.color = '#9aa5b8';
+    Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
+    Chart.defaults.font.family = "'Inter', sans-serif";
+
+    async function fetchJson(url) { return (await fetch(url)).json(); }
+    const PALETTE = ['#06b6d4','#3b82f6','#6366f1','#a78bfa','#ec4899','#10b981','#f59e0b','#ef4444'];
+
+    (async () => {
+        const data = await fetchJson('/api/analytics/top-diagnoses?limit=15');
+        new Chart(document.getElementById('diagBig'), {
+            type: 'bar',
+            data: {
+                labels: data.map(d => d.label),
+                datasets: [{ data: data.map(d => d.value), backgroundColor: '#6366f1', borderRadius: 6, maxBarThickness: 22 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+                plugins: { legend: { display: false } },
+                scales: { x: { grid: { color: 'rgba(255,255,255,0.04)' } }, y: { grid: { display: false } } } }
+        });
+    })();
+
+    (async () => {
+        const data = await fetchJson('/api/analytics/top-medications?limit=15');
+        new Chart(document.getElementById('medsBig'), {
+            type: 'bar',
+            data: {
+                labels: data.map(d => d.label),
+                datasets: [{ data: data.map(d => d.value), backgroundColor: '#ec4899', borderRadius: 6, maxBarThickness: 22 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+                plugins: { legend: { display: false } },
+                scales: { x: { grid: { color: 'rgba(255,255,255,0.04)' } }, y: { grid: { display: false } } } }
+        });
+    })();
+
+    (async () => {
+        const data = await fetchJson('/api/analytics/visits-by-department');
+        new Chart(document.getElementById('deptBig'), {
+            type: 'bar',
+            data: {
+                labels: data.map(d => d.label),
+                datasets: [{ data: data.map(d => d.value), backgroundColor: data.map((_,i)=>PALETTE[i%PALETTE.length]), borderRadius: 6, maxBarThickness: 30 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { x: { grid: { display: false } }, y: { grid: { color: 'rgba(255,255,255,0.04)' } } } }
+        });
+    })();
+    </script>
+</body>
+</html>
